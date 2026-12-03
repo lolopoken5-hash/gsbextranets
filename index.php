@@ -25,6 +25,10 @@ switch($uc){
     case 'creation':{
         include("controleurs/c_creation.php");break;
     }
+    case 'sommaire': {
+        include("vues/v_sommaire.php");
+        break;
+    }
     case 'produit': {
         include("controleurs/c_produit.php");
         break;

@@ -1,7 +1,8 @@
 <?php
-if (!$_SESSION['id'])
-    header('Location: ../index.php');
-else {
+if (empty($_SESSION['id'])) {
+    header('Location: index.php?uc=connexion');
+    exit;
+} else {
 ?>
 ﻿<!DOCTYPE html>
 <html lang="fr">
