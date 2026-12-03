@@ -28,6 +28,9 @@
                 <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'chef_produit'): ?>
                     <li><a href="index.php?uc=statistiques">Statistiques des produits</a></li>
                 <?php endif; ?>
+                <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'administrateur'): ?>
+                    <li><a href="index.php?uc=administration">Administration</a></li>
+                <?php endif; ?>
                 <li class="active"><a href="index.php?uc=portabilite&amp;action=demande">Droit à la portabilité (RGPD)</a></li>
             </ul>
             <ul class="nav navbar-nav navbar-right">

@@ -15,11 +15,12 @@ function estConnecte(){
  * @param $nom
  * @param $prenom
  */
-function connecter($id, $nom, $prenom, $role = 'visiteur'){
+function connecter($id, $nom, $prenom, $role = 'visiteur', $mail = ''){
     $_SESSION['id'] = $id; 
     $_SESSION['nom'] = $nom;
     $_SESSION['prenom'] = $prenom;
     $_SESSION['role'] = $role;
+    $_SESSION['mail'] = $mail;
 }
 
 /* gestion des erreurs*/

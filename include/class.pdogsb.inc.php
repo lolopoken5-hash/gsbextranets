@@ -255,6 +255,204 @@ class PdoGsb{
       return $pdoStatement->execute();
     }
 
+    private function executerAvecTransaction(callable $operation) {
+      $pdo = PdoGsb::$monPdo;
+      $transactionDejaOuverte = $pdo->inTransaction();
+      if (!$transactionDejaOuverte && !$pdo->beginTransaction()) {
+          throw new Exception("Impossible de démarrer la transaction.");
+      }
+
+      try {
+          $resultat = $operation();
+          if (!$transactionDejaOuverte && !$pdo->commit()) {
+              throw new Exception("Impossible de valider la transaction.");
+          }
+          return $resultat;
+      } catch (Throwable $erreur) {
+          if (!$transactionDejaOuverte && $pdo->inTransaction()) {
+              $pdo->rollBack();
+          }
+          throw $erreur;
+      }
+    }
+
+    private function enregistrerOperationProduit($idMedecin, $compte, $action, $idProduit, $nomProduit, $adresseIP) {
+      $actionsAutorisees = array('ajout', 'modification', 'suppression');
+      if (!in_array($action, $actionsAutorisees, true)) {
+          throw new Exception("Le type d'opération est invalide.");
+      }
+
+      $pdoStatement = PdoGsb::$monPdo->prepare(
+          "INSERT INTO journaloperation
+           (idMedecin, compte, action, idProduit, nomProduit, dateHeure, adresseIP)
+           VALUES (:idMedecin, :compte, :action, :idProduit, :nomProduit, NOW(), :adresseIP)"
+      );
+      if ($pdoStatement === false) {
+          throw new Exception("Impossible de préparer l'enregistrement du journal.");
+      }
+      $pdoStatement->bindValue(':idMedecin', $idMedecin, PDO::PARAM_INT);
+      $pdoStatement->bindValue(':compte', $compte, PDO::PARAM_STR);
+      $pdoStatement->bindValue(':action', $action, PDO::PARAM_STR);
+      $pdoStatement->bindValue(
+          ':idProduit',
+          $idProduit,
+          $idProduit === null ? PDO::PARAM_NULL : PDO::PARAM_INT
+      );
+      $pdoStatement->bindValue(':nomProduit', $nomProduit, PDO::PARAM_STR);
+      $pdoStatement->bindValue(':adresseIP', $adresseIP, PDO::PARAM_STR);
+      if (!$pdoStatement->execute()) {
+          throw new Exception("Impossible d'enregistrer l'opération dans le journal.");
+      }
+      return true;
+    }
+
+    public function ajouterProduitAvecJournal($nom, $objectif, $information, $effetIndesirable, $image, $idMedecin, $compte, $adresseIP) {
+      return $this->executerAvecTransaction(function () use (
+          $nom,
+          $objectif,
+          $information,
+          $effetIndesirable,
+          $image,
+          $idMedecin,
+          $compte,
+          $adresseIP
+      ) {
+          if (!$this->insérerProduit($nom, $objectif, $information, $effetIndesirable, $image)) {
+              throw new Exception("Le produit n'a pas pu être ajouté.");
+          }
+          $idProduit = (int) PdoGsb::$monPdo->lastInsertId();
+          if ($idProduit < 1) {
+              throw new Exception("Impossible de récupérer l'identifiant du produit ajouté.");
+          }
+          $this->enregistrerOperationProduit(
+              $idMedecin,
+              $compte,
+              'ajout',
+              $idProduit,
+              $nom,
+              $adresseIP
+          );
+          return $idProduit;
+      });
+    }
+
+    public function modifierProduitAvecJournal($id, $nom, $objectif, $information, $effetIndesirable, $image, $idMedecin, $compte, $adresseIP) {
+      return $this->executerAvecTransaction(function () use (
+          $id,
+          $nom,
+          $objectif,
+          $information,
+          $effetIndesirable,
+          $image,
+          $idMedecin,
+          $compte,
+          $adresseIP
+      ) {
+          if ($this->donneProduitById($id) === null) {
+              throw new Exception('Le produit demandé est introuvable.');
+          }
+          if (!$this->modifierProduit($id, $nom, $objectif, $information, $effetIndesirable, $image)) {
+              throw new Exception('Le produit n’a pas pu être modifié.');
+          }
+          $this->enregistrerOperationProduit(
+              $idMedecin,
+              $compte,
+              'modification',
+              $id,
+              $nom,
+              $adresseIP
+          );
+          return true;
+      });
+    }
+
+    public function supprimerProduitAvecJournal($id, $idMedecin, $compte, $adresseIP) {
+      return $this->executerAvecTransaction(function () use ($id, $idMedecin, $compte, $adresseIP) {
+          $produit = $this->donneProduitById($id);
+          if ($produit === null) {
+              throw new Exception('Le produit demandé est introuvable.');
+          }
+          if (!$this->supprimerProduit($id)) {
+              throw new Exception('Le produit n’a pas pu être supprimé.');
+          }
+          $this->enregistrerOperationProduit(
+              $idMedecin,
+              $compte,
+              'suppression',
+              $id,
+              $produit['nom'],
+              $adresseIP
+          );
+          return $produit;
+      });
+    }
+
+    public function estModeMaintenanceActif() {
+      $pdoStatement = PdoGsb::$monPdo->query(
+          "SELECT modeMaintenance FROM parametresite WHERE id = 1"
+      );
+      if ($pdoStatement === false) {
+          throw new Exception('Impossible de lire le mode maintenance.');
+      }
+      $modeMaintenance = $pdoStatement->fetchColumn();
+      if ($modeMaintenance === false) {
+          throw new Exception('Le réglage du mode maintenance est absent.');
+      }
+      return (int) $modeMaintenance === 1;
+    }
+
+    public function definirModeMaintenance($actif) {
+      $pdoStatement = PdoGsb::$monPdo->prepare(
+          "UPDATE parametresite SET modeMaintenance = :actif WHERE id = 1"
+      );
+      if ($pdoStatement === false) {
+          throw new Exception('Impossible de préparer le changement du mode maintenance.');
+      }
+      $pdoStatement->bindValue(':actif', $actif ? 1 : 0, PDO::PARAM_INT);
+      if (!$pdoStatement->execute()) {
+          throw new Exception('Impossible de modifier le mode maintenance.');
+      }
+      if ($pdoStatement->rowCount() === 0) {
+          $modeActuel = $this->estModeMaintenanceActif();
+          if ($modeActuel !== (bool) $actif) {
+              throw new Exception('Le réglage du mode maintenance n’a pas été modifié.');
+          }
+      }
+      return true;
+    }
+
+    public function donneJournalOperations($filtres) {
+      $requete = "SELECT idJournal, idMedecin, compte, action, idProduit, nomProduit,
+                         dateHeure, adresseIP
+                  FROM journaloperation
+                  WHERE 1 = 1";
+      $parametres = array();
+
+      if (!empty($filtres['compte'])) {
+          $requete .= " AND compte LIKE :compte";
+          $parametres[':compte'] = '%' . $filtres['compte'] . '%';
+      }
+      if (!empty($filtres['action'])) {
+          $requete .= " AND action = :action";
+          $parametres[':action'] = $filtres['action'];
+      }
+      if (!empty($filtres['dateDebut'])) {
+          $requete .= " AND dateHeure >= :dateDebut";
+          $parametres[':dateDebut'] = $filtres['dateDebut'] . ' 00:00:00';
+      }
+      if (!empty($filtres['dateFin'])) {
+          $requete .= " AND dateHeure <= :dateFin";
+          $parametres[':dateFin'] = $filtres['dateFin'] . ' 23:59:59';
+      }
+      $requete .= " ORDER BY dateHeure DESC, idJournal DESC LIMIT 200";
+
+      $pdoStatement = PdoGsb::$monPdo->prepare($requete);
+      if ($pdoStatement === false || !$pdoStatement->execute($parametres)) {
+          throw new Exception('Impossible de charger le journal des opérations.');
+      }
+      return $pdoStatement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function regarderProduit($id) {
       $pdoStatement = PdoGsb::$monPdo->prepare(
           "SELECT id, nom, objectif, information, effetIndesirable, image

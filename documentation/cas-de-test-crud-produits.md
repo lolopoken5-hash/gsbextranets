@@ -38,6 +38,6 @@ Exécuter les tests dans l’ordre utile, noter le résultat observé et choisir
 - Date d’exécution : à compléter
 - Nom de la personne ayant exécuté les tests : à compléter
 
-## Point à vérifier lors du développement
+## Images de test
 
-La structure actuelle de la table `produit` contient un identifiant, un nom, un objectif, des informations et des effets indésirables, mais aucun champ d’image. Il faudra donc prévoir comment l’image sera stockée ou référencée avant de pouvoir réussir les tests CP-03, CP-07 et CP-08.
+L’application référence les images par leur chemin relatif dans `produit.image` et les stocke dans `images/produits/`. Vérifier que la colonne `image` existe dans la base du nuage avant l’exécution des tests; ne pas réimporter un script de création complet sur la base existante.

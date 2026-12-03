@@ -51,6 +51,9 @@ if (empty($_SESSION['id'])) {
         <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'chef_produit'): ?>
         <li><a href="index.php?uc=statistiques">Statistiques des produits</a></li>
         <?php endif; ?>
+        <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'administrateur'): ?>
+        <li><a href="index.php?uc=administration">Administration</a></li>
+        <?php endif; ?>
 
         <li>
     <a href="index.php?uc=portabilite&action=demande">Droit à la portabilité (RGPD)</a>

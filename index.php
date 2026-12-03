@@ -27,17 +27,17 @@ date_default_timezone_set('Europe/Paris');
 
 $pdo = PdoGsb::getPdoGsb();
 $estConnecte = estConnecte();
-if(!isset($_GET['uc'])){
-     $_GET['uc'] = 'connexion';
-}
-else {
-    if($_GET['uc']=="connexion" && !estConnecte()){
-        $_GET['uc'] = 'connexion';
-    }
-        
+$uc = isset($_GET['uc']) && is_string($_GET['uc']) ? $_GET['uc'] : 'connexion';
+
+if ($pdo->estModeMaintenanceActif()
+    && (!isset($_SESSION['role']) || $_SESSION['role'] !== 'administrateur')
+    && $uc !== 'connexion') {
+    http_response_code(503);
+    include("vues/v_maintenance.php");
+    include("v_footer.php");
+    exit;
 }
 
-$uc = $_GET['uc'];
 switch($uc){
     case 'connexion':{
         include("controleurs/c_connexion.php");break;
@@ -60,6 +60,10 @@ switch($uc){
     }
     case 'statistiques': {
         include("controleurs/c_statistiques.php");
+        break;
+    }
+    case 'administration': {
+        include("controleurs/c_administration.php");
         break;
     }
 }

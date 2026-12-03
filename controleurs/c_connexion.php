@@ -27,9 +27,13 @@ switch($action){
 			$nom =  $infosMedecin['nom'];
 			$prenom = $infosMedecin['prenom'];
 			$role = $infosMedecin['role'];
-			connecter($id, $nom, $prenom, $role);
-                       
-			include("vues/v_sommaire.php");
+			connecter($id, $nom, $prenom, $role, $infosMedecin['mail']);
+			if ($pdo->estModeMaintenanceActif() && $role !== 'administrateur') {
+				http_response_code(503);
+				include("vues/v_maintenance.php");
+			} else {
+				include("vues/v_sommaire.php");
+			}
 			}
 
 			break;	

@@ -90,6 +90,32 @@ $idSaisi = $_SERVER['REQUEST_METHOD'] === 'POST'
     : (isset($_GET['id']) ? $_GET['id'] : '');
 $id = is_string($idSaisi) ? filter_var($idSaisi, FILTER_VALIDATE_INT) : false;
 
+if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'chef_produit') {
+    if ($action === 'liste') {
+        $vue = 'vues/v_catalogue_produits.php';
+        try {
+            $lesProduits = $pdo->donneLesProduits();
+        } catch (Exception $exception) {
+            error_log('Erreur de chargement du catalogue : ' . $exception->getMessage());
+            $erreur = 'Le catalogue des produits ne peut pas être chargé pour le moment.';
+        }
+        include $vue;
+        return;
+    }
+
+    if ($action !== 'consulter') {
+        http_response_code(403);
+        $erreur = 'La gestion des produits est réservée aux chefs de produits.';
+        include 'vues/v_acces_refuse.php';
+        return;
+    }
+}
+
+$compteActif = isset($_SESSION['mail']) && is_string($_SESSION['mail']) && $_SESSION['mail'] !== ''
+    ? $_SESSION['mail']
+    : 'id#' . (int) $_SESSION['id'];
+$adresseIP = isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '';
+
 $formulaireValide = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $valeursProduit = array(
@@ -119,17 +145,17 @@ try {
                 );
                 if ($nouvelleImage === null) {
                     $erreur = 'Choisissez une image JPG ou PNG pour le produit.';
-                } elseif (!$pdo->insérerProduit(
+                } else {
+                    $pdo->ajouterProduitAvecJournal(
                     $valeursProduit['nom'],
                     $valeursProduit['objectif'],
                     $valeursProduit['information'],
                     $valeursProduit['effetIndesirable'],
-                    $nouvelleImage
-                )) {
-                    supprimerImageProduit($nouvelleImage);
-                    $nouvelleImage = null;
-                    $erreur = "Le produit n'a pas pu être ajouté.";
-                } else {
+                    $nouvelleImage,
+                    (int) $_SESSION['id'],
+                    $compteActif,
+                    $adresseIP
+                    );
                     $_SESSION['messageProduit'] = 'Le produit a été ajouté.';
                     header('Location: index.php?uc=produit');
                     exit;
@@ -162,31 +188,27 @@ try {
                         isset($_FILES['image']) ? $_FILES['image'] : array()
                     );
 
-                    if (!$pdo->modifierProduit(
+                    $pdo->modifierProduitAvecJournal(
                         $id,
                         $valeursProduit['nom'],
                         $valeursProduit['objectif'],
                         $valeursProduit['information'],
                         $valeursProduit['effetIndesirable'],
-                        $nouvelleImage
-                    )) {
-                        if ($nouvelleImage !== null) {
-                            supprimerImageProduit($nouvelleImage);
-                            $nouvelleImage = null;
-                        }
-                        $erreur = 'Le produit n’a pas pu être modifié.';
-                    } else {
-                        $imageRemplacee = $nouvelleImage !== null;
-                        $nouvelleImage = null;
-                        $message = 'Le produit a été modifié.';
-                        if ($imageRemplacee && !empty($imageExistante)
-                            && !supprimerImageProduit($imageExistante)) {
-                            $message .= " L'ancienne image n'a pas pu être supprimée.";
-                        }
-                        $_SESSION['messageProduit'] = $message;
-                        header('Location: index.php?uc=produit');
-                        exit;
+                        $nouvelleImage,
+                        (int) $_SESSION['id'],
+                        $compteActif,
+                        $adresseIP
+                    );
+                    $imageRemplacee = $nouvelleImage !== null;
+                    $nouvelleImage = null;
+                    $message = 'Le produit a été modifié.';
+                    if ($imageRemplacee && !empty($imageExistante)
+                        && !supprimerImageProduit($imageExistante)) {
+                        $message .= " L'ancienne image n'a pas pu être supprimée.";
                     }
+                    $_SESSION['messageProduit'] = $message;
+                    header('Location: index.php?uc=produit');
+                    exit;
                 }
             } else {
                 $valeursProduit = $produitAModifier;
@@ -214,11 +236,13 @@ try {
                 $erreur = 'La suppression doit être envoyée par formulaire.';
             } elseif ($id === false || $id < 1) {
                 $erreur = 'Le numéro du produit est invalide.';
-            } elseif (($produitASupprimer = $pdo->donneProduitById($id)) === null) {
-                $erreur = 'Le produit demandé est introuvable.';
-            } elseif (!$pdo->supprimerProduit($id)) {
-                $erreur = 'Le produit n’a pas pu être supprimé.';
             } else {
+                $produitASupprimer = $pdo->supprimerProduitAvecJournal(
+                    $id,
+                    (int) $_SESSION['id'],
+                    $compteActif,
+                    $adresseIP
+                );
                 if (!supprimerImageProduit($produitASupprimer['image'])) {
                     $_SESSION['messageProduit'] = "Le produit a été supprimé, mais son image n'a pas pu être supprimée.";
                 } else {

@@ -18,6 +18,9 @@ $echapper = function ($valeur) {
     <section class="produit-panel">
         <p>
             <a class="btn btn-default" href="index.php?uc=produit">Retour au catalogue</a>
+            <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'administrateur'): ?>
+                <a class="btn btn-default" href="index.php?uc=administration">Administration</a>
+            <?php endif; ?>
             <a class="btn btn-danger" href="index.php?uc=deconnexion">Déconnexion</a>
         </p>
 
