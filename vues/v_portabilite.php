@@ -34,6 +34,7 @@
                 <li><a><?php echo htmlspecialchars((string) $_SESSION['prenom'], ENT_QUOTES, 'UTF-8'); ?>
                     <?php echo htmlspecialchars((string) $_SESSION['nom'], ENT_QUOTES, 'UTF-8'); ?></a></li>
                 <li><a>Médecin</a></li>
+                <li><a href="index.php?uc=deconnexion">Déconnexion</a></li>
             </ul>
         </div>
     </div>

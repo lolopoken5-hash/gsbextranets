@@ -1,5 +1,25 @@
 <?php
 session_start();
+
+if (isset($_GET['uc']) && is_string($_GET['uc']) && $_GET['uc'] === 'deconnexion') {
+    $_SESSION = array();
+    if (ini_get('session.use_cookies')) {
+        $parametresCookie = session_get_cookie_params();
+        setcookie(
+            session_name(),
+            '',
+            time() - 42000,
+            $parametresCookie['path'],
+            $parametresCookie['domain'],
+            $parametresCookie['secure'],
+            $parametresCookie['httponly']
+        );
+    }
+    session_destroy();
+    header('Location: index.php?uc=connexion');
+    exit;
+}
+
 require_once("include/fct.inc.php");
 require_once ("include/class.pdogsb.inc.php");
 

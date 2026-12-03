@@ -43,6 +43,7 @@ $echapper = function ($valeur) {
             <ul class="nav navbar-nav navbar-right">
                 <li><a><?php echo $echapper($_SESSION['prenom']); ?> <?php echo $echapper($_SESSION['nom']); ?></a></li>
                 <li><a>Gestion du catalogue</a></li>
+                <li><a href="index.php?uc=deconnexion">Déconnexion</a></li>
             </ul>
         </div>
     </div>

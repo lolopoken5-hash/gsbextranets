@@ -16,7 +16,10 @@ $echapper = function ($valeur) {
 <body>
 <main class="container produit-page">
     <section class="produit-panel">
-        <p><a class="btn btn-default" href="index.php?uc=produit">Retour au catalogue</a></p>
+        <p>
+            <a class="btn btn-default" href="index.php?uc=produit">Retour au catalogue</a>
+            <a class="btn btn-danger" href="index.php?uc=deconnexion">Déconnexion</a>
+        </p>
 
         <?php if (!empty($erreur)): ?>
             <div class="alert alert-danger"><?php echo $echapper($erreur); ?></div>
