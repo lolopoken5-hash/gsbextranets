@@ -35,6 +35,10 @@
                         <td><?php echo $echapper($produit['information']); ?></td>
                         <td><?php echo $echapper($produit['effetIndesirable']); ?></td>
                         <td class="product-actions">
+                            <a class="btn btn-info btn-xs"
+                               href="index.php?uc=produit&amp;action=consulter&amp;id=<?php echo rawurlencode($produit['id']); ?>">
+                                Consulter
+                            </a>
                             <a class="btn btn-default btn-xs"
                                href="index.php?uc=produit&action=modifier&id=<?php echo rawurlencode($produit['id']); ?>">
                                 Modifier

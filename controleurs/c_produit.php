@@ -193,6 +193,22 @@ try {
             }
             break;
 
+        case 'consulter':
+            $vue = 'vues/v_produit_fiche.php';
+            if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+                $erreur = 'La consultation doit être ouverte depuis la liste des produits.';
+            } elseif ($id === false || $id < 1) {
+                $erreur = 'Le numéro du produit est invalide.';
+            } else {
+                $produitConsulte = $pdo->regarderProduit($id);
+                if ($produitConsulte === null) {
+                    $erreur = 'Le produit demandé est introuvable.';
+                } else {
+                    $pdo->enregistrerConsultationProduit((int) $_SESSION['id'], $id);
+                }
+            }
+            break;
+
         case 'supprimer':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 $erreur = 'La suppression doit être envoyée par formulaire.';
@@ -221,7 +237,9 @@ try {
             break;
     }
 
-    $lesProduits = $pdo->donneLesProduits();
+    if ($action !== 'consulter') {
+        $lesProduits = $pdo->donneLesProduits();
+    }
 } catch (Exception $exception) {
     if ($nouvelleImage !== null) {
         supprimerImageProduit($nouvelleImage);

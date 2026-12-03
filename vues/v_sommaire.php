@@ -47,6 +47,9 @@ else {
         <li class="active"><a href="index.php?uc=etatFrais&action=selectionnerMois">M'inscrire à une visio</a></li> 
 
         <li><a href="index.php?uc=produit">Gestion des produits</a></li>
+        <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'chef_produit'): ?>
+        <li><a href="index.php?uc=statistiques">Statistiques des produits</a></li>
+        <?php endif; ?>
 
         <li>
     <a href="index.php?uc=portabilite&action=demande">Droit à la portabilité (RGPD)</a>

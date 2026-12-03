@@ -34,6 +34,10 @@ switch($uc){
         include("controleurs/c_portabilite.php");
         break;
     }
+    case 'statistiques': {
+        include("controleurs/c_statistiques.php");
+        break;
+    }
 }
     
 // Appel de la vue du pied de page

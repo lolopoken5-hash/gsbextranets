@@ -16,18 +16,18 @@ switch($action){
 	case 'valideConnexion':{
 		$login = isset($_POST['login']) && is_string($_POST['login']) ? trim($_POST['login']) : '';
 		$mdp = isset($_POST['mdp']) && is_string($_POST['mdp']) ? $_POST['mdp'] : '';
-		$connexionOk = $pdo->checkUser($login,$mdp);
-		if(!$connexionOk){
+		$infosMedecin = $pdo->authentifierMedecin($login, $mdp);
+		if($infosMedecin === null){
 			ajouterErreur("Login ou mot de passe incorrect");
 			include("vues/v_erreurs.php");
 			include("vues/v_connexion.php");
 		}
 		else { 
-                        $infosMedecin = $pdo->donneLeMedecinByMail($login);
 			$id = $infosMedecin['id'];
 			$nom =  $infosMedecin['nom'];
 			$prenom = $infosMedecin['prenom'];
-			connecter($id,$nom,$prenom);
+			$role = $infosMedecin['role'];
+			connecter($id, $nom, $prenom, $role);
                        
 			include("vues/v_sommaire.php");
 			}

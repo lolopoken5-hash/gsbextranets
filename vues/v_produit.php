@@ -35,6 +35,9 @@ $echapper = function ($valeur) {
             <ul class="nav navbar-nav">
                 <li><a href="index.php?uc=sommaire">Accueil</a></li>
                 <li class="active"><a href="index.php?uc=produit">Produits</a></li>
+                <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'chef_produit'): ?>
+                <li><a href="index.php?uc=statistiques">Statistiques</a></li>
+                <?php endif; ?>
                 <li><a href="index.php?uc=portabilite&action=demande">Droit à la portabilité (RGPD)</a></li>
             </ul>
             <ul class="nav navbar-nav navbar-right">

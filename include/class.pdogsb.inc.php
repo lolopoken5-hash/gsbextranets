@@ -58,47 +58,61 @@ class PdoGsb{
  * @throws Exception
  */
     public function checkUser($login,$pwd):bool {
+        return $this->authentifierMedecin($login, $pwd) !== null;
+    }
+
+    public function authentifierMedecin($login, $pwd) {
         if (!is_string($login) || !is_string($pwd) || $login === '' || $pwd === '') {
-            return false;
+            return null;
         }
 
         $pdo = PdoGsb::$monPdo;
         $statement = $pdo->prepare(
-            "SELECT id, motDePasse FROM medecin WHERE mail = :login AND token IS NULL"
+            "SELECT id, nom, prenom, mail, motDePasse, role
+             FROM medecin
+             WHERE mail = :login AND token IS NULL
+             ORDER BY id"
         );
+        if ($statement === false) {
+            throw new Exception("Impossible de vérifier les identifiants.");
+        }
         $statement->bindValue(':login', $login, PDO::PARAM_STR);
         if (!$statement->execute()) {
-            throw new Exception("erreur dans la requête");
+            throw new Exception("Impossible de vérifier les identifiants.");
         }
 
-        $utilisateur = $statement->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($utilisateur) || !is_string($utilisateur['motDePasse'])) {
-            return false;
-        }
-
-        if (password_verify($pwd, $utilisateur['motDePasse'])) {
-            return true;
-        }
-
-        if (hash_equals($utilisateur['motDePasse'], $pwd)) {
-            $motDePasseHache = password_hash($pwd, PASSWORD_DEFAULT);
-            $miseAJour = $pdo->prepare(
-                "UPDATE medecin SET motDePasse = :motDePasse WHERE id = :id"
-            );
-            $miseAJour->bindValue(':motDePasse', $motDePasseHache, PDO::PARAM_STR);
-            $miseAJour->bindValue(':id', $utilisateur['id'], PDO::PARAM_INT);
-            if (!$miseAJour->execute()) {
-                throw new Exception("Impossible de sécuriser le mot de passe existant.");
+        $utilisateurs = $statement->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($utilisateurs as $utilisateur) {
+            if (!isset($utilisateur['motDePasse']) || !is_string($utilisateur['motDePasse'])) {
+                continue;
             }
-            return true;
+
+            if (password_verify($pwd, $utilisateur['motDePasse'])) {
+                unset($utilisateur['motDePasse']);
+                return $utilisateur;
+            }
+
+            if (hash_equals($utilisateur['motDePasse'], $pwd)) {
+                $motDePasseHache = password_hash($pwd, PASSWORD_DEFAULT);
+                $miseAJour = $pdo->prepare(
+                    "UPDATE medecin SET motDePasse = :motDePasse WHERE id = :id"
+                );
+                $miseAJour->bindValue(':motDePasse', $motDePasseHache, PDO::PARAM_STR);
+                $miseAJour->bindValue(':id', $utilisateur['id'], PDO::PARAM_INT);
+                if (!$miseAJour->execute()) {
+                    throw new Exception("Impossible de sécuriser le mot de passe existant.");
+                }
+                unset($utilisateur['motDePasse']);
+                return $utilisateur;
+            }
         }
 
-        return false;
+        return null;
     }
 
     public function donneLeMedecinByMail($login) {
         $pdo = PdoGsb::$monPdo;
-        $monObjPdoStatement=$pdo->prepare("SELECT id, nom, prenom,mail FROM medecin WHERE mail= :login");
+        $monObjPdoStatement=$pdo->prepare("SELECT id, nom, prenom, mail FROM medecin WHERE mail= :login");
         $bvc1=$monObjPdoStatement->bindValue(':login',$login,PDO::PARAM_STR);
         if ($monObjPdoStatement->execute()) {
             $unUser=$monObjPdoStatement->fetch();
@@ -179,6 +193,20 @@ class PdoGsb{
         }
     }
 
+    public function donneDonneesPortabilite($idMedecin) {
+        $requete = PdoGsb::$monPdo->prepare(
+            "SELECT nom, prenom, telephone, mail, dateNaissance, dateCreation,
+                    rpps, dateDiplome, sport, dateConsentement
+             FROM medecin
+             WHERE id = :id"
+        );
+        $requete->bindValue(':id', $idMedecin, PDO::PARAM_INT);
+        $requete->execute();
+
+        $medecin = $requete->fetch(PDO::FETCH_ASSOC);
+        return $medecin ? $medecin : null;
+    }
+
 
     public function donneLesProduits() {
       $pdoStatement = PdoGsb::$monPdo->query(
@@ -241,6 +269,62 @@ class PdoGsb{
       return $produit ? $produit : null;
     }
 
+    public function enregistrerConsultationProduit($idMedecin, $idProduit) {
+      $pdoStatement = PdoGsb::$monPdo->prepare(
+          "INSERT INTO medecinproduit (idMedecin, idProduit, `Date`, `Heure`)
+           VALUES (:idMedecin, :idProduit, CURDATE(), CURTIME())"
+      );
+      if ($pdoStatement === false) {
+          throw new Exception("Impossible de préparer l'enregistrement de la consultation.");
+      }
+      $pdoStatement->bindValue(':idMedecin', $idMedecin, PDO::PARAM_INT);
+      $pdoStatement->bindValue(':idProduit', $idProduit, PDO::PARAM_INT);
+      if (!$pdoStatement->execute()) {
+          throw new Exception("Impossible d'enregistrer la consultation du produit.");
+      }
+      return true;
+    }
+
+    public function donneStatistiquesProduits($dateDebut, $dateFin) {
+      $pdoStatement = PdoGsb::$monPdo->prepare(
+          "SELECT p.id, p.nom, COUNT(mp.idConsultation) AS consultations
+           FROM produit p
+           LEFT JOIN medecinproduit mp
+             ON mp.idProduit = p.id
+             AND mp.`Date` BETWEEN :dateDebut AND :dateFin
+           GROUP BY p.id, p.nom
+           ORDER BY consultations DESC, p.nom"
+      );
+      if ($pdoStatement === false) {
+          throw new Exception('Impossible de préparer les statistiques par produit.');
+      }
+      $pdoStatement->bindValue(':dateDebut', $dateDebut, PDO::PARAM_STR);
+      $pdoStatement->bindValue(':dateFin', $dateFin, PDO::PARAM_STR);
+      if (!$pdoStatement->execute()) {
+          throw new Exception('Impossible de charger les statistiques par produit.');
+      }
+      return $pdoStatement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function donneEvolutionConsultations($dateDebut, $dateFin) {
+      $pdoStatement = PdoGsb::$monPdo->prepare(
+          "SELECT `Date` AS jour, COUNT(*) AS consultations
+           FROM medecinproduit
+           WHERE `Date` BETWEEN :dateDebut AND :dateFin
+           GROUP BY `Date`
+           ORDER BY `Date`"
+      );
+      if ($pdoStatement === false) {
+          throw new Exception("Impossible de préparer l'évolution des consultations.");
+      }
+      $pdoStatement->bindValue(':dateDebut', $dateDebut, PDO::PARAM_STR);
+      $pdoStatement->bindValue(':dateFin', $dateFin, PDO::PARAM_STR);
+      if (!$pdoStatement->execute()) {
+          throw new Exception("Impossible de charger l'évolution des consultations.");
+      }
+      return $pdoStatement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function modifierProduit($id, $nom, $objectif, $information, $effetIndesirable, $image) {
       $pdoStatement = PdoGsb::$monPdo->prepare(
           "UPDATE produit
@@ -264,7 +348,9 @@ class PdoGsb{
 
     public function nbrConsultationProduit($idProduit) {
       $pdoStatement = PdoGsb::$monPdo->prepare(
-          "SELECT COUNT(*) AS nbrConsultations FROM consultation WHERE id_produit = :idProduit"
+          "SELECT COUNT(*) AS nbrConsultations
+           FROM medecinproduit
+           WHERE idProduit = :idProduit"
       );
       $pdoStatement->bindValue(':idProduit', $idProduit, PDO::PARAM_INT);
       if ($pdoStatement->execute()) {
