@@ -10,6 +10,10 @@ $action = $_GET['action'];
 switch($action){
 	
 	case 'demandeConnexion':{
+		if (isset($_GET['historique']) && $_GET['historique'] === 'erreur') {
+			ajouterErreur("La session a été fermée, mais sa déconnexion n'a pas pu être inscrite dans l'historique.");
+			include("vues/v_erreurs.php");
+		}
 		include("vues/v_connexion.php");
 		break;
 	}
@@ -27,7 +31,17 @@ switch($action){
 			$nom =  $infosMedecin['nom'];
 			$prenom = $infosMedecin['prenom'];
 			$role = $infosMedecin['role'];
-			connecter($id, $nom, $prenom, $role, $infosMedecin['mail']);
+			try {
+				$dateDebutLog = $pdo->ouvrirHistoriqueConnexion((int) $id);
+			} catch (Exception $exception) {
+				error_log('Erreur d’historique à la connexion : ' . $exception->getMessage());
+				ajouterErreur("Impossible d'enregistrer votre connexion. Réessayez plus tard.");
+				include("vues/v_erreurs.php");
+				include("vues/v_connexion.php");
+				break;
+			}
+
+			connecter($id, $nom, $prenom, $role, $infosMedecin['mail'], $dateDebutLog);
 			if ($pdo->estModeMaintenanceActif() && $role !== 'administrateur') {
 				http_response_code(503);
 				include("vues/v_maintenance.php");

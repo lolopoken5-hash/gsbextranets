@@ -173,11 +173,57 @@ class PdoGsb{
     }
 
     public function ajouteConnexionInitiale($id) {
-        $pdoStatement = PdoGsb::$monPdo->prepare("INSERT INTO historiqueconnexion "
-            . "VALUES (:leMedecin, now(), now())");
+        $pdoStatement = PdoGsb::$monPdo->prepare(
+            "INSERT INTO historiqueconnexion (idMedecin, dateDebutLog, dateFinLog)
+             VALUES (:leMedecin, NOW(), NULL)"
+        );
         $bv1 = $pdoStatement->bindValue(':leMedecin', $id);
         $execution = $pdoStatement->execute();
         return $execution;
+    }
+
+    public function ouvrirHistoriqueConnexion($idMedecin) {
+        $pdo = PdoGsb::$monPdo;
+        $dateDebutLog = $pdo->query("SELECT NOW()")->fetchColumn();
+        if ($dateDebutLog === false) {
+            throw new Exception("Impossible d'obtenir l'heure de connexion.");
+        }
+
+        $pdoStatement = $pdo->prepare(
+            "INSERT INTO historiqueconnexion (idMedecin, dateDebutLog, dateFinLog)
+             VALUES (:idMedecin, :dateDebutLog, NULL)"
+        );
+        if ($pdoStatement === false) {
+            throw new Exception("Impossible de préparer l'historique de connexion.");
+        }
+        $pdoStatement->bindValue(':idMedecin', $idMedecin, PDO::PARAM_INT);
+        $pdoStatement->bindValue(':dateDebutLog', $dateDebutLog, PDO::PARAM_STR);
+        if (!$pdoStatement->execute()) {
+            throw new Exception("Impossible d'enregistrer la connexion.");
+        }
+        return $dateDebutLog;
+    }
+
+    public function fermerHistoriqueConnexion($idMedecin, $dateDebutLog) {
+        $pdoStatement = PdoGsb::$monPdo->prepare(
+            "UPDATE historiqueconnexion
+             SET dateFinLog = NOW()
+             WHERE idMedecin = :idMedecin
+               AND dateDebutLog = :dateDebutLog
+               AND dateFinLog IS NULL"
+        );
+        if ($pdoStatement === false) {
+            throw new Exception("Impossible de préparer la fermeture de l'historique de connexion.");
+        }
+        $pdoStatement->bindValue(':idMedecin', $idMedecin, PDO::PARAM_INT);
+        $pdoStatement->bindValue(':dateDebutLog', $dateDebutLog, PDO::PARAM_STR);
+        if (!$pdoStatement->execute()) {
+            throw new Exception("Impossible d'enregistrer la déconnexion.");
+        }
+        if ($pdoStatement->rowCount() !== 1) {
+            throw new Exception("La connexion active est introuvable dans l'historique.");
+        }
+        return true;
     }
 
     public function donneinfosmedecin($id) {

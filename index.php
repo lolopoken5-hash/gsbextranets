@@ -2,6 +2,19 @@
 session_start();
 
 if (isset($_GET['uc']) && is_string($_GET['uc']) && $_GET['uc'] === 'deconnexion') {
+    if (isset($_SESSION['id'], $_SESSION['dateDebutLog'])) {
+        try {
+            require_once("include/class.pdogsb.inc.php");
+            PdoGsb::getPdoGsb()->fermerHistoriqueConnexion(
+                (int) $_SESSION['id'],
+                $_SESSION['dateDebutLog']
+            );
+        } catch (Exception $exception) {
+            error_log('Erreur d’historique à la déconnexion : ' . $exception->getMessage());
+            $historiqueDeconnexionErreur = true;
+        }
+    }
+
     $_SESSION = array();
     if (ini_get('session.use_cookies')) {
         $parametresCookie = session_get_cookie_params();
@@ -16,7 +29,10 @@ if (isset($_GET['uc']) && is_string($_GET['uc']) && $_GET['uc'] === 'deconnexion
         );
     }
     session_destroy();
-    header('Location: index.php?uc=connexion');
+    header(
+        'Location: index.php?uc=connexion'
+        . (isset($historiqueDeconnexionErreur) ? '&historique=erreur' : '')
+    );
     exit;
 }
 

@@ -35,3 +35,15 @@ Les tests ci-dessous doivent être exécutés après import de la migration, sur
 6. Exécuter `php tests/testAdministration.php` depuis un environnement ayant PDO MySQL et les deux migrations appliquées.
 
 Les tests du nuage ne sont pas déclarés réussis tant qu’ils n’ont pas été exécutés et consignés. L’environnement de développement ne dispose pas ici de l’accès au nuage pédagogique.
+
+## Durée de conservation des données
+
+La migration du TP est `scriptBDD/migrationDureeConservation.sql`. Elle enregistre une connexion à l’authentification réussie, complète `dateFinLog` lors de la déconnexion explicite, puis crée un événement MariaDB quotidien à 02:00. Cet événement supprime les comptes dont la dernière connexion remonte à plus de trois ans, ainsi que leurs consentements, historiques de connexion, produits/visios consultés et entrées de journal. Pour un compte sans historique, la date de création sert de repère; si cette date est inconnue, le compte n’est pas purgé automatiquement.
+
+Après sauvegarde, importer les migrations dans cet ordre : `migrationStatistiques.sql` si ses changements ne sont pas encore présents, puis `migrationAdministration.sql`, puis `migrationDureeConservation.sql`. Ne réimportez pas une migration déjà appliquée sans vérifier le schéma.
+
+L’événement planifié est le bon mécanisme pour l’exécution nocturne; un trigger SQL ne se déclenche qu’en réponse à une opération sur une table et ne peut pas planifier une exécution quotidienne. Le serveur doit avoir `event_scheduler` activé. Vérifier avec `SELECT @@event_scheduler;`. Si la valeur est `OFF`, l’hébergeur doit l’activer (la permission globale peut ne pas être accordée sur le nuage pédagogique).
+
+Le script `scriptBDD/scriptDonneesTestDureeConservationHisto.sql` crée une table temporaire isolée et simule le seuil au 27 août 2025 : la requête doit retourner les médecins 1 et 7. La table temporaire disparaît à la fermeture de la connexion phpMyAdmin. Le test d’intégration de l’application est `php tests/testHistoriqueConnexion.php`; il exige PDO MySQL et la base migrée.
+
+Ce traitement supprime également les journaux liés au compte inactif, car ils contiennent son identifiant et son adresse de compte. Il ne déconnecte pas les médecins connectés le soir : il supprime uniquement, une fois par jour, les données dont la durée de conservation est échue. La purge inclut tous les rôles; il faut donc conserver au moins un compte administrateur utilisé récemment.
